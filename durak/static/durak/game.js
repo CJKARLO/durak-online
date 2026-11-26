@@ -381,7 +381,21 @@
   $('#room-code-input').addEventListener('input', (event) => {
     event.target.value = event.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 6);
   });
-  $('#start-game').addEventListener('click', () => performAction('start'));
+  $('#start-game').addEventListener('click', async () => {
+    if (!current || busy) return;
+    busy = true;
+    try {
+      const identity = currentIdentity();
+      const result = await request(`/api/rooms/${identity.code}/start/`, {
+        player_id: identity.playerId,
+      });
+      render(result);
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      busy = false;
+    }
+  });
   $('#play-card').addEventListener('click', () => {
     if (!selectedCard) return;
     const action = $('#play-card').dataset.action;

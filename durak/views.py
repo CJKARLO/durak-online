@@ -281,3 +281,30 @@ def room_action(request, code):
         return json_error('Bunday xona topilmadi.', 404)
     except (ValueError, TypeError) as exc:
         return json_error(str(exc) or 'So‘rov ma’lumotlari noto‘g‘ri.')
+
+
+@require_POST
+def start_room(request, code):
+    try:
+        data = read_payload(request)
+        player_id = str(data.get('player_id', ''))
+        with transaction.atomic():
+            room = get_object_or_404(GameRoom.objects.select_for_update(), code=code.upper())
+            state = room.state
+            if player_index(state, player_id) is None:
+                return json_error('Siz ushbu xonada o‘yinchi emassiz.', 403)
+            if player_id != state['host_id']:
+                return json_error('O‘yinni faqat xona egasi boshlaydi.', 403)
+            if state['started']:
+                return JsonResponse(public_state(state, player_id))
+            if len(state['players']) < 2:
+                return json_error('O‘yinni boshlash uchun kamida 2 o‘yinchi kerak.')
+            engine = bura if state.get('game_type') == 'bura' else durak
+            engine.start_game(state)
+            room.state = state
+            room.save(update_fields=['state', 'updated_at'])
+        return JsonResponse(public_state(state, player_id))
+    except (GameRoom.DoesNotExist, Http404):
+        return json_error('Bunday xona topilmadi.', 404)
+    except (ValueError, TypeError) as exc:
+        return json_error(str(exc) or 'So‘rov ma’lumotlari noto‘g‘ri.')
