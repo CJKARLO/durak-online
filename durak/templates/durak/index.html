@@ -1,0 +1,122 @@
+{% load static %}
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a17">
+  <title>Karta — do‘stlar bilan o‘yin</title>
+  <link rel="stylesheet" href="{% static 'durak/game.css' %}">
+  <script defer src="{% static 'durak/game.js' %}?v=9"></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Karta o‘yinlari bosh sahifasi"><span class="brand-mark">♠</span><span>KARTA<span class="brand-dot">.</span></span></a>
+      <a class="top-note lan-address" href="/" title="Bu saytning joriy manzili"><span class="live-dot"></span> Karta Online</a>
+    </header>
+
+    <main>
+      <section id="lobby" class="lobby">
+        <div class="hero-copy">
+          <div class="eyebrow"><span>♣</span> DO‘STLAR BILAN KARTA O‘YINLARI</div>
+          <h1>Kartalar stolga.<br><span>O‘yinni tanla.</span></h1>
+          <p>Durak yoki Burani tanla, do‘stlaringni chaqir yoki botlarga qarshi o‘yna.</p>
+          <div class="hero-features"><span>♧ 2–4 o‘yinchi</span><span>♧ Do‘stlar va botlar</span></div>
+        </div>
+        <div class="lobby-card">
+          <div class="lobby-heading"><span class="lobby-icon">♠</span><div><h2>O‘yin boshlash</h2><p>Ismingni tanla va stolga o‘tir.</p></div></div>
+          <label class="field-label">O‘YINNI TANLANG</label>
+          <div class="game-picker" role="group" aria-label="O‘yin tanlash">
+            <button class="game-option active" data-game="durak" type="button"><strong>Durak</strong><small>Hujum va himoya</small></button>
+            <button class="game-option" data-game="bura" type="button"><strong>Bura</strong><small>Ochko va kozirki</small></button>
+          </div>
+          <label class="field-label" for="player-name">O‘YINCHI ISMI</label>
+          <input id="player-name" class="text-input" maxlength="18" placeholder="Masalan, Ali" autocomplete="nickname">
+          <div class="lobby-tabs" role="tablist">
+            <button class="tab active" data-tab="friends" type="button">Do‘stlar bilan</button>
+            <button class="tab" data-tab="solo" type="button">Botga qarshi</button>
+          </div>
+          <div id="friends-panel" class="tab-panel">
+            <label class="field-label" for="capacity">O‘YINCHILAR SONI</label>
+            <div class="player-count" id="capacity">
+              <button class="count-option active" data-count="2" type="button"><strong>2</strong><small>kishi</small></button>
+              <button class="count-option" data-count="3" type="button"><strong>3</strong><small>kishi</small></button>
+              <button class="count-option" data-count="4" type="button"><strong>4</strong><small>kishi</small></button>
+            </div>
+            <label class="field-label" for="friend-bot-count">BOTLAR SONI</label>
+            <select id="friend-bot-count" class="text-input">
+              <option value="0">Botsiz</option><option value="1">1 bot</option><option value="2" disabled>2 bot</option><option value="3" disabled>3 bot</option>
+            </select>
+            <button id="create-room" class="primary-button" type="button">Yangi xona yaratish <span>↗</span></button>
+            <div class="divider"><span>YOKI KOD ORQALI</span></div>
+            <div class="join-row"><input id="room-code-input" class="text-input code-input" maxlength="6" placeholder="XONA KODI"><button id="join-room" class="secondary-button" type="button">Kirish</button></div>
+          </div>
+          <div id="solo-panel" class="tab-panel hidden">
+            <label class="field-label" for="solo-bot-count">BOTLAR SONI</label>
+            <select id="solo-bot-count" class="text-input">
+              <option value="1">1 bot</option><option value="2">2 bot</option><option value="3">3 bot</option>
+            </select>
+            <label class="field-label" for="difficulty">BOT DARAJASI</label>
+            <select id="difficulty" class="text-input">
+              {% for value, label in difficulties.items %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+            <div class="difficulty-hint">Daraja oshgani sari bot kartalarni aqlliroq sarflaydi.</div>
+            <button id="create-solo" class="primary-button" type="button">Bot bilan o‘ynash <span>♠</span></button>
+          </div>
+          <div id="lobby-error" class="error-message" role="alert"></div>
+        </div>
+        <div class="floating-card card-float-one"><b>A</b><span>♥</span><i>A</i></div>
+        <div class="floating-card card-float-two"><b>7</b><span>♠</span><i>7</i></div>
+      </section>
+
+      <section id="room" class="room hidden">
+        <div class="room-toolbar">
+          <a class="brand small-brand" href="/"><span class="brand-mark">♠</span><span>KARTA<span class="brand-dot">.</span></span></a>
+          <a class="room-lan-address" href="/">Karta Online</a>
+          <div class="room-code"><span>XONA KODI</span><strong id="room-code"></strong><button id="copy-code" title="Kodni nusxalash" type="button">▢</button></div>
+          <button id="leave-room" class="leave-button" type="button">Chiqish</button>
+        </div>
+        <div id="lobby-waiting" class="waiting-panel hidden">
+          <div class="waiting-emblem">♧</div><h2>Do‘stlaringni kutyapmiz</h2><p>Ular yuqoridagi 6 belgili kod orqali xonaga kira oladi.</p>
+          <div id="waiting-players" class="waiting-players"></div>
+          <div class="waiting-footer"><span id="waiting-count"></span><button id="start-game" class="primary-button" type="button">O‘yinni boshlash <span>→</span></button></div>
+        </div>
+        <div id="game-board" class="game-board hidden">
+          <div class="game-status"><span class="status-pulse"></span><span id="game-message"></span><span class="deck-status" id="deck-status"></span></div>
+          <div id="opponents" class="opponents"></div>
+          <div id="bura-panel" class="bura-panel hidden">
+            <div id="bura-scores" class="bura-scores"></div>
+            <div class="bura-play-area">
+              <div class="bura-trump"><span class="table-caption">KOZIR</span><div id="bura-trump-card"></div><small id="bura-trump-label"></small></div>
+              <div class="bura-trick"><span class="table-caption">STOL</span><div id="bura-table" class="bura-table"></div></div>
+              <div class="bura-deck"><span class="table-caption">KOLODA</span><strong id="bura-deck-count"></strong></div>
+            </div>
+            <div class="bura-turn-row">
+              <span id="bura-turn"></span>
+              <span id="bura-selected-count">0 ta tanlandi</span>
+              <button id="bura-play-cards" class="primary-button" type="button" disabled>Tashlash</button>
+              <button id="bura-declare" class="secondary-button hidden" type="button">Bura e’lon qilish</button>
+            </div>
+            <div id="bura-hand-wrap" class="hand-wrap bura-hand-wrap">
+              <div class="hand-label"><span>SIZNING KARTALARINGIZ</span><span id="bura-hand-count"></span></div>
+              <div id="bura-player-hand" class="player-hand"></div>
+            </div>
+          </div>
+          <div class="table-area">
+            <div class="trump-stack"><span class="table-caption">KOZIR</span><div id="trump-card"></div><small id="trump-label"></small></div>
+            <div id="card-table" class="card-table"></div>
+            <div class="deck-stack"><span class="table-caption">QOLGAN</span><div id="deck-cards"></div><small id="deck-count-label"></small></div>
+          </div>
+          <div id="game-result" class="game-result hidden"></div>
+          <div class="action-bar"><div class="turn-hint" id="turn-hint">Kartani tanlang</div><div class="action-buttons"><button id="take-cards" class="secondary-button" type="button">Olish</button><button id="finish-attack" class="primary-button" type="button">Yakunlash</button><button id="play-card" class="primary-button" type="button">Tashlash</button></div></div>
+          <div class="hand-wrap"><div class="hand-label"><span>SIZNING KARTALARINGIZ</span><span id="hand-count"></span></div><div id="player-hand" class="player-hand"></div></div>
+        </div>
+      </section>
+    </main>
+    <footer><span>♠</span> Bir stol. Bitta g‘olib. Kartalar — online.</footer>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <form class="csrf-form">{% csrf_token %}</form>
+</body>
+</html>
