@@ -139,6 +139,29 @@ class DurakApiTests(TestCase):
         self.assertTrue(state['started'])
         self.assertEqual(state['players'][1]['difficulty'], 'extreme')
 
+    def test_dedicated_friend_room_start_endpoint(self):
+        host = self.post_json(
+            reverse('create_room'),
+            {'name': 'Ali', 'mode': 'friends', 'capacity': 2, 'game_type': 'durak'},
+        ).json()
+        joined = self.post_json(
+            reverse('join_room'),
+            {'name': 'Vali', 'code': host['code']},
+        ).json()
+        started = self.post_json(
+            reverse('start_room', args=[host['code']]),
+            {'player_id': host['player_id']},
+        )
+        self.assertEqual(started.status_code, 200, started.content)
+        self.assertTrue(started.json()['started'])
+        self.assertEqual(len(started.json()['hand']), 6)
+
+        guest_state = self.post_json(
+            reverse('room_action', args=[host['code']]),
+            {'action': 'bot', 'player_id': joined['player_id']},
+        )
+        self.assertIn(guest_state.status_code, (200, 400))
+
 
 class BuraRulesTests(TestCase):
     def setUp(self):
