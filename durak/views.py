@@ -1,11 +1,13 @@
 import json
 import secrets
 import string
+import uuid
 
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from . import bura, game as durak
@@ -107,6 +109,7 @@ def public_state(state, player_id):
                 for card in state['players'][index]['hand']
             ) >= 3
         ),
+        'chat': state.get('chat', []),
     }
 
 
@@ -183,7 +186,7 @@ def join_room(request):
             room = get_object_or_404(GameRoom.objects.select_for_update(), code=code)
             state = room.state
             if state['started']:
-                return json_error('Bu xonadagi o‘yin allaqachon boshlangan.')
+                return json_error('Bu xonadagi o‘yin allaqon boshlangan.')
             if len(state['players']) >= state['capacity']:
                 return json_error('Xona to‘la.')
             player = new_player(name)
@@ -243,6 +246,19 @@ def room_action(request, code):
                 durak.take_cards(state, index)
             elif state.get('game_type') == 'durak' and action == 'finish':
                 durak.finish_attack(state, index)
+            elif action == 'chat':
+                text = str(data.get('text', '')).strip()[:300]
+                if not text:
+                    return json_error('Xabar bo‘sh bo‘lmasligi kerak.')
+                state.setdefault('chat', [])
+                state['chat'].append({
+                    'id': uuid.uuid4().hex,
+                    'player_id': player_id,
+                    'name': state['players'][index]['name'],
+                    'text': text,
+                    'created_at': timezone.now().isoformat(),
+                })
+                state['chat'] = state['chat'][-100:]
             elif action == 'bot':
                 if not any(player['is_bot'] for player in state['players']):
                     return json_error('Bu xonada bot yo‘q.')

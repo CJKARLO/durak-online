@@ -116,6 +116,7 @@
 
   function render(state) {
     current = state;
+    renderChat(state.chat || []);
     const identity = currentIdentity();
     $('#room-code').textContent = state.code;
     const waiting = !state.started;
@@ -255,23 +256,52 @@
     })[char]);
   }
 
-  async function performAction(action, extra = {}) {
-    if (!current || busy) return;
-    busy = true;
-    try {
-      const identity = currentIdentity();
-      const result = await request(`/api/rooms/${identity.code}/action/`, {
-        action, player_id: identity.playerId, ...extra,
-      });
-      selectedCard = null;
-      selectedBuraCards = [];
-      render(result);
-    } catch (error) {
-      showToast(error.message);
-    } finally {
-      busy = false;
+  function renderChat(messages) {
+    const box = $('#chat-messages');
+    const panel = $('#chat-panel');
+    const unread = $('#chat-unread');
+    const lastId = box.dataset.lastId || '';
+    const newestId = messages.length ? messages[messages.length - 1].id : '';
+    box.innerHTML = messages.length ? messages.map((message) => {
+      const mine = message.player_id === currentIdentity().playerId;
+      return `<div class="chat-message ${mine ? 'mine' : ''}"><strong>${escapeHtml(message.name)}${mine ? ' (siz)' : ''}</strong><p>${escapeHtml(message.text)}</p></div>`;
+    }).join('') : '<span class="chat-empty">Hali xabar yo‘q</span>';
+    box.dataset.lastId = newestId;
+    if (newestId && newestId !== lastId) {
+      box.scrollTop = box.scrollHeight;
+      if (panel.classList.contains('hidden')) {
+        unread.textContent = String(Number(unread.textContent) + 1);
+        unread.classList.remove('hidden');
+      }
     }
   }
+
+  $('#chat-toggle').addEventListener('click', () => {
+    $('#chat-panel').classList.toggle('hidden');
+    if (!$('#chat-panel').classList.contains('hidden')) {
+      $('#chat-unread').textContent = '0';
+      $('#chat-unread').classList.add('hidden');
+      $('#chat-input').focus();
+      $('#chat-messages').scrollTop = $('#chat-messages').scrollHeight;
+    }
+  });
+  $('#chat-close').addEventListener('click', () => $('#chat-panel').classList.add('hidden'));
+  $('#chat-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('#chat-input');
+    const text = input.value.trim();
+    if (!text) return;
+    try {
+      const identity = currentIdentity();
+      const state = await request(`/api/rooms/${identity.code}/action/`, {
+        action: 'chat', player_id: identity.playerId, text,
+      });
+      input.value = '';
+      render(state);
+    } catch (error) {
+      showToast(error.message);
+    }
+  });
 
   tabs.forEach((tab) => tab.addEventListener('click', () => {
     tabs.forEach((item) => item.classList.toggle('active', item === tab));

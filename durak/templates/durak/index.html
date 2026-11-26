@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#101a17">
   <title>Karta — do‘stlar bilan o‘yin</title>
   <link rel="stylesheet" href="{% static 'durak/game.css' %}">
-  <script defer src="{% static 'durak/game.js' %}?v=9"></script>
+  <script defer src="{% static 'durak/game.js' %}?v=10"></script>
 </head>
 <body>
   <div class="page-shell">
@@ -77,6 +77,15 @@
           <div class="room-code"><span>XONA KODI</span><strong id="room-code"></strong><button id="copy-code" title="Kodni nusxalash" type="button">▢</button></div>
           <button id="leave-room" class="leave-button" type="button">Chiqish</button>
         </div>
+        <button id="chat-toggle" class="chat-toggle" type="button">💬 Chat <span id="chat-unread" class="chat-unread hidden">0</span></button>
+        <aside id="chat-panel" class="chat-panel hidden" aria-label="O‘yindagi chat">
+          <div class="chat-header"><strong>Xabarlar</strong><button id="chat-close" type="button" aria-label="Chatni yopish">×</button></div>
+          <div id="chat-messages" class="chat-messages"><span class="chat-empty">Hali xabar yo‘q</span></div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" maxlength="300" autocomplete="off" placeholder="Xabar yozing…">
+            <button class="primary-button" type="submit">Yuborish</button>
+          </form>
+        </aside>
         <div id="lobby-waiting" class="waiting-panel hidden">
           <div class="waiting-emblem">♧</div><h2>Do‘stlaringni kutyapmiz</h2><p>Ular yuqoridagi 6 belgili kod orqali xonaga kira oladi.</p>
           <div id="waiting-players" class="waiting-players"></div>
