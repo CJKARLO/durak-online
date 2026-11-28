@@ -95,6 +95,13 @@ def public_state(state, player_id):
         'trump_suit': state['trump_suit'],
         'trump_card': state['trump_card'],
         'deck_count': len(state['deck']),
+        'manual_drawing': state.get('manual_drawing', False),
+        'draw_index': state.get('draw_index'),
+        'draw_target': state.get('draw_target'),
+        'can_draw': (
+            state.get('manual_drawing', False)
+            and state.get('draw_index') == index
+        ),
         'attacker': state['attacker'],
         'defender': state['defender'],
         'defender_limit': state['defender_limit'],
@@ -246,9 +253,15 @@ def room_action(request, code):
                 durak.take_cards(state, index)
             elif state.get('game_type') == 'durak' and action == 'finish':
                 durak.finish_attack(state, index)
+            elif action == 'draw':
+                if state.get('game_type') == 'bura':
+                    bura.draw_card(state, index)
+                else:
+                    durak.draw_card(state, index)
             elif action == 'chat':
                 text = str(data.get('text', '')).strip()[:300]
-                if not text:
+                sticker = str(data.get('sticker', '')).strip()[:16]
+                if not text and not sticker:
                     return json_error('Xabar bo‘sh bo‘lmasligi kerak.')
                 state.setdefault('chat', [])
                 state['chat'].append({
@@ -256,6 +269,7 @@ def room_action(request, code):
                     'player_id': player_id,
                     'name': state['players'][index]['name'],
                     'text': text,
+                    'sticker': sticker,
                     'created_at': timezone.now().isoformat(),
                 })
                 state['chat'] = state['chat'][-100:]

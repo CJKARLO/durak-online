@@ -72,19 +72,65 @@ def start_game(state):
     for _ in range(6):
         for player in state['players']:
             player['hand'].append(state['deck'].pop())
-    trumps = [
-        (index, card) for index, player in enumerate(state['players'])
-        for card in player['hand'] if card['suit'] == state['trump_suit']
-    ]
-    if trumps:
-        attacker = min(trumps, key=lambda item: RANK_VALUE[item[1]['rank']])[0]
-    else:
-        attacker = random.randrange(len(state['players']))
+    trumps = [(index, card) for index, player in enumerate(state['players']) for card in player['hand'] if card['suit'] == state['trump_suit']]
+    attacker = min(trumps, key=lambda item: RANK_VALUE[item[1]['rank']])[0] if trumps else random.randrange(len(state['players']))
     state['attacker'] = attacker
     state['defender'] = next_active(state, attacker)
     state['defender_limit'] = len(state['players'][state['defender']]['hand'])
+    state['manual_drawing'] = False
+    state.pop('draw_index', None)
+    state.pop('draw_target', None)
     state['started'] = True
     state['message'] = f"{state['players'][attacker]['name']} hujum qiladi."
+
+
+def draw_card(state, player_index):
+    if not state.get('manual_drawing'):
+        raise ValueError('Hozir karta olish vaqt emas.')
+    if player_index != state.get('draw_index'):
+        raise ValueError('Hozir karta oladigan o‘yinchi navbatda emas.')
+    if not state['deck']:
+        raise ValueError('Koloda tugadi.')
+    player = state['players'][player_index]
+    player['hand'].append(state['deck'].pop())
+    state['message'] = f"{player['name']} bitta karta oldi."
+    target = state.get('draw_target', 6)
+    count = len(state['players'])
+    if len(player['hand']) >= target:
+        state['draw_index'] = (player_index + 1) % count
+    for _ in range(count):
+        index = state['draw_index']
+        if len(state['players'][index]['hand']) < target and state['deck']:
+            break
+        state['draw_index'] = (index + 1) % count
+    if not state['deck'] or all(len(item['hand']) >= target for item in state['players']):
+        _finish_manual_drawing(state)
+
+
+def _finish_manual_drawing(state):
+    state['manual_drawing'] = False
+    state.pop('draw_index', None)
+    state.pop('draw_target', None)
+    if not state['players'][0]['hand'] and not state['deck']:
+        alive = [index for index, player in enumerate(state['players']) if player['hand']]
+        if len(alive) <= 1:
+            state['finished'] = True
+            state['winner_id'] = state['players'][alive[0]]['id'] if alive else None
+            return
+    if state.get('game_type') == 'durak':
+        trumps = [
+            (index, card) for index, player in enumerate(state['players'])
+            for card in player['hand'] if card['suit'] == state['trump_suit']
+        ]
+        attacker = min(trumps, key=lambda item: RANK_VALUE[item[1]['rank']])[0] if trumps else random.randrange(len(state['players']))
+        state['attacker'] = attacker
+        state['defender'] = next_active(state, attacker)
+        state['defender_limit'] = len(state['players'][state['defender']]['hand'])
+        state['message'] = f"{state['players'][attacker]['name']} hujum qiladi."
+    else:
+        leader = random.randrange(len(state['players']))
+        begin_trick(state, leader)
+        state['message'] = f"{state['players'][leader]['name']} yurishni boshlaydi."
 
 
 def next_active(state, current):
@@ -178,11 +224,6 @@ def finish_round(state, defender_took):
     first_drawer = next_active(state, old_defender) if defender_took else state['attacker']
     if not defender_took:
         first_drawer = state['attacker']
-    for offset in range(len(state['players'])):
-        index = (first_drawer + offset) % len(state['players'])
-        player = state['players'][index]
-        while state['deck'] and len(player['hand']) < 6:
-            player['hand'].append(state['deck'].pop())
     alive = [index for index, player in enumerate(state['players']) if player['hand'] or state['deck']]
     if len(alive) <= 1:
         state['finished'] = True
@@ -197,10 +238,16 @@ def finish_round(state, defender_took):
             winner = next(player for player in state['players'] if player['id'] == state['winner_id'])
             state['message'] = f"{winner['name']} g‘olib! Oxirgi qolgan — durak."
         return
+    if state['deck']:
+        state['manual_drawing'] = True
+        state['draw_index'] = first_drawer
+        state['draw_target'] = 6
+        state['message'] = f"{state['players'][first_drawer]['name']} kolodadan karta oladi."
+        return
     if defender_took:
         attacker = next_active(state, old_defender)
     else:
-        if state['players'][old_defender]['hand'] or state['deck']:
+        if state['players'][old_defender]['hand']:
             attacker = old_defender
         else:
             attacker = next_active(state, old_defender)
@@ -219,6 +266,12 @@ def find_card(hand, card_id):
 
 def bot_step(state):
     if not state['started'] or state['finished']:
+        return False
+    if state.get('manual_drawing'):
+        draw_index = state.get('draw_index')
+        if draw_index is not None and state['players'][draw_index]['is_bot']:
+            draw_card(state, draw_index)
+            return True
         return False
     attacker = state['players'][state['attacker']]
     defender = state['players'][state['defender']]

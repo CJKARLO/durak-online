@@ -89,7 +89,7 @@
   }
 
   function selectedCardAction(state, card) {
-    if (!card || state.finished) return null;
+    if (!card || state.finished || state.manual_drawing) return null;
     if (state.game_type === 'bura') {
       return state.turn_index === state.me_index
         ? { action: 'play', card_ids: selectedBuraCards }
@@ -112,6 +112,26 @@
     if (state.table.some((pair) => !pair.defend)) return null;
     const tableRanks = new Set(state.table.flatMap((pair) => [pair.attack.rank, pair.defend.rank]));
     return tableRanks.has(card.rank) ? { action: 'attack', card_id: card.id } : null;
+  }
+
+  async function performAction(action, extra = {}) {
+    if (busy) return;
+    busy = true;
+    try {
+      const identity = currentIdentity();
+      const state = await request(`/api/rooms/${identity.code}/action/`, {
+        action,
+        player_id: identity.playerId,
+        ...extra,
+      });
+      selectedCard = null;
+      selectedBuraCards = [];
+      render(state);
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      busy = false;
+    }
   }
 
   function render(state) {
@@ -180,6 +200,10 @@
     $('#trump-label').textContent = state.trump_suit ? `Kozir ${state.trump_suit}` : '';
     $('#deck-count-label').textContent = `${state.deck_count} ta`;
     $('#deck-cards').innerHTML = state.deck_count ? '<div class="card-back"></div><div class="card-back back-two"></div>' : '<div class="deck-empty">—</div>';
+    $('#deck-cards').classList.toggle('can-draw', Boolean(state.can_draw));
+    $('#deck-cards').onclick = state.can_draw ? () => performAction('draw') : null;
+    $('#bura-deck-count').onclick = state.can_draw ? () => performAction('draw') : null;
+    $('#bura-deck-count').classList.toggle('can-draw', Boolean(state.can_draw));
     $('#opponents').innerHTML = state.players.filter((player) => !player.is_me).map((player) => {
       const role = player.index === state.attacker ? 'HUJUMCHI' : player.index === state.defender ? 'HIMOYACHI' : 'O‘YINCHI';
       const active = player.index === state.attacker || player.index === state.defender;
@@ -239,7 +263,9 @@
     $('#play-card').disabled = !attackReady;
     $('#take-cards').classList.toggle('hidden', !myTurnAsDefender || defendIndex === -1);
     $('#finish-attack').classList.toggle('hidden', !myTurnAsAttacker || !allCovered);
-    $('#turn-hint').textContent = defendReady ? 'Himoya kartasini tanladingiz' : myTurnAsDefender && defendIndex !== -1 ? 'Hujumni yoping yoki kartalarni oling' : myTurnAsAttacker ? 'Hujum qiling yoki hujumni yakunlang' : 'Navbatdagi yurishni kuting';
+    $('#turn-hint').textContent = state.manual_drawing
+      ? (state.can_draw ? `Kartanı oling — kolodani bosing (${state.draw_target} tagacha)` : `${escapeHtml(state.players[state.draw_index]?.name || 'O‘yinchi')} karta olmoqda`)
+      : defendReady ? 'Himoya kartasini tanladingiz' : myTurnAsDefender && defendIndex !== -1 ? 'Hujumni yoping yoki kartalarni oling' : myTurnAsAttacker ? 'Hujum qiling yoki hujumni yakunlang' : 'Navbatdagi yurishni kuting';
     $('#game-result').classList.toggle('hidden', !state.finished);
     if (state.finished) {
       const winner = state.players.find((player) => player.index === state.winner_index);
@@ -264,7 +290,7 @@
     const newestId = messages.length ? messages[messages.length - 1].id : '';
     box.innerHTML = messages.length ? messages.map((message) => {
       const mine = message.player_id === currentIdentity().playerId;
-      return `<div class="chat-message ${mine ? 'mine' : ''}"><strong>${escapeHtml(message.name)}${mine ? ' (siz)' : ''}</strong><p>${escapeHtml(message.text)}</p></div>`;
+      return `<div class="chat-message ${mine ? 'mine' : ''}"><strong>${escapeHtml(message.name)}${mine ? ' (siz)' : ''}</strong>${message.sticker ? `<div class="chat-sticker">${escapeHtml(message.sticker)}</div>` : ''}${message.text ? `<p>${escapeHtml(message.text)}</p>` : ''}</div>`;
     }).join('') : '<span class="chat-empty">Hali xabar yo‘q</span>';
     box.dataset.lastId = newestId;
     if (newestId && newestId !== lastId) {
@@ -302,7 +328,19 @@
       showToast(error.message);
     }
   });
-
+  document.querySelectorAll('.sticker-button').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        const identity = currentIdentity();
+        const state = await request(`/api/rooms/${identity.code}/action/`, {
+          action: 'chat', player_id: identity.playerId, sticker: button.dataset.sticker,
+        });
+        render(state);
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+  });
   tabs.forEach((tab) => tab.addEventListener('click', () => {
     tabs.forEach((item) => item.classList.toggle('active', item === tab));
     $('#friends-panel').classList.toggle('hidden', tab.dataset.tab !== 'friends');

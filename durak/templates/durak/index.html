@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#101a17">
   <title>Karta — do‘stlar bilan o‘yin</title>
   <link rel="stylesheet" href="{% static 'durak/game.css' %}">
-  <script defer src="{% static 'durak/game.js' %}?v=13"></script>
+  <script defer src="{% static 'durak/game.js' %}?v=14"></script>
 </head>
 <body>
   <div class="page-shell">
@@ -85,6 +85,16 @@
             <input id="chat-input" maxlength="300" autocomplete="off" placeholder="Xabar yozing…">
             <button class="primary-button" type="submit">Yuborish</button>
           </form>
+          <div class="sticker-picker" aria-label="Stikerlar">
+            <button class="sticker-button" type="button" data-sticker="😀">😀</button>
+            <button class="sticker-button" type="button" data-sticker="😂">😂</button>
+            <button class="sticker-button" type="button" data-sticker="😎">😎</button>
+            <button class="sticker-button" type="button" data-sticker="😮">😮</button>
+            <button class="sticker-button" type="button" data-sticker="👍">👍</button>
+            <button class="sticker-button" type="button" data-sticker="🔥">🔥</button>
+            <button class="sticker-button" type="button" data-sticker="♠️">♠️</button>
+            <button class="sticker-button" type="button" data-sticker="🏆">🏆</button>
+          </div>
         </aside>
         <div id="lobby-waiting" class="waiting-panel hidden">
           <div class="waiting-emblem">♧</div><h2>Do‘stlaringni kutyapmiz</h2><p>Ular yuqoridagi 6 belgili kod orqali xonaga kira oladi.</p>

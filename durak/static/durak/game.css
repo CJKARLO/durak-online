@@ -172,3 +172,11 @@ body{background-color:var(--bg);background-image:radial-gradient(ellipse at 74% 
 .primary-button:active,.secondary-button:active{transform:translateY(1px) scale(.98)}
 .game-result{animation:result-fade .25s ease-out}
 @keyframes result-fade{from{opacity:0}to{opacity:1}}
+.deck-stack .can-draw{cursor:pointer;animation:deck-pulse 1.2s ease-in-out infinite}
+.bura-deck .can-draw{cursor:pointer;display:inline-grid;place-items:center;min-width:58px;min-height:58px;border:2px solid var(--gold);border-radius:50%;animation:deck-pulse 1.2s ease-in-out infinite}
+@keyframes deck-pulse{50%{transform:scale(1.07);filter:brightness(1.15)}}
+.sticker-picker{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:0 9px 9px;border-top:1px solid #304139;padding-top:7px}
+.sticker-button{height:34px;border:1px solid #405347;border-radius:8px;background:#111b17;font-size:20px;line-height:1;padding:0}
+.sticker-button:active{transform:scale(.92)}
+.chat-sticker{font-size:32px;line-height:1.2;text-align:center;padding:4px 0}
+@media(max-width:650px){.chat-panel{right:8px;bottom:68px;width:calc(100vw - 16px);height:min(520px,72vh)}.sticker-picker{grid-template-columns:repeat(8,1fr)}.sticker-button{height:38px;font-size:21px}}
