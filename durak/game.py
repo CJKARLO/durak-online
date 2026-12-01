@@ -111,24 +111,35 @@ def _finish_manual_drawing(state):
     state['manual_drawing'] = False
     state.pop('draw_index', None)
     state.pop('draw_target', None)
-    if not state['players'][0]['hand'] and not state['deck']:
-        alive = [index for index, player in enumerate(state['players']) if player['hand']]
-        if len(alive) <= 1:
-            state['finished'] = True
-            state['winner_id'] = state['players'][alive[0]]['id'] if alive else None
-            return
+
+    alive = [index for index, player in enumerate(state['players']) if player['hand']]
+    if len(alive) <= 1:
+        state['finished'] = True
+        state['winner_id'] = (
+            next(player['id'] for index, player in enumerate(state['players']) if index != alive[0])
+            if alive
+            else None
+        )
+        if state['winner_id']:
+            winner = next(player for player in state['players'] if player['id'] == state['winner_id'])
+            state['message'] = f"{winner['name']} g‘olib!"
+        else:
+            state['message'] = 'O‘yin durangsiz tugadi.'
+        return
+
     if state.get('game_type') == 'durak':
         trumps = [
             (index, card) for index, player in enumerate(state['players'])
+            if player['hand']
             for card in player['hand'] if card['suit'] == state['trump_suit']
         ]
-        attacker = min(trumps, key=lambda item: RANK_VALUE[item[1]['rank']])[0] if trumps else random.randrange(len(state['players']))
+        attacker = min(trumps, key=lambda item: RANK_VALUE[item[1]['rank']])[0] if trumps else alive[0]
         state['attacker'] = attacker
         state['defender'] = next_active(state, attacker)
         state['defender_limit'] = len(state['players'][state['defender']]['hand'])
         state['message'] = f"{state['players'][attacker]['name']} hujum qiladi."
     else:
-        leader = random.randrange(len(state['players']))
+        leader = alive[0]
         begin_trick(state, leader)
         state['message'] = f"{state['players'][leader]['name']} yurishni boshlaydi."
 

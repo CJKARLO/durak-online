@@ -10,6 +10,7 @@
   let current = null;
   let selectedCard = null;
   let selectedBuraCards = [];
+  let selectedLiarCards = [];
   let polling = null;
   let busy = false;
   let toastTimer;
@@ -126,6 +127,7 @@
       });
       selectedCard = null;
       selectedBuraCards = [];
+      selectedLiarCards = [];
       render(state);
     } catch (error) {
       showToast(error.message);
@@ -141,15 +143,18 @@
     $('#room-code').textContent = state.code;
     const waiting = !state.started;
     const isBura = state.game_type === 'bura';
+    const isLiarDeck = state.game_type === 'liars_deck';
+    const isLiarDice = state.game_type === 'liars_dice';
     $('#lobby-waiting').classList.toggle('hidden', !waiting);
     $('#game-board').classList.toggle('hidden', waiting);
-    $('.game-status').classList.toggle('hidden', isBura);
+    $('#liar-panel').classList.toggle('hidden', !(isLiarDeck || isLiarDice));
+    $('#liar-deck-area').classList.toggle('hidden', !isLiarDeck);
+    $('#liar-dice-area').classList.toggle('hidden', !isLiarDice);
+    $('.game-status').classList.toggle('hidden', isBura || isLiarDeck || isLiarDice);
     $('#opponents').classList.toggle('hidden', isBura);
-    $('.table-area').classList.toggle('hidden', isBura);
-    $('.action-bar').classList.toggle('hidden', isBura);
-    $('#bura-panel').classList.toggle('hidden', !isBura);
-    $('#bura-hand-wrap').classList.toggle('hidden', !isBura);
-    $('.game-board > .hand-wrap').classList.toggle('hidden', isBura);
+    $('.table-area').classList.toggle('hidden', isBura || isLiarDeck || isLiarDice);
+    $('.action-bar').classList.toggle('hidden', isBura || isLiarDeck || isLiarDice);
+    $('.game-board > .hand-wrap').classList.toggle('hidden', isBura || isLiarDeck || isLiarDice);
     if (waiting) {
       const spots = state.players.map((player, index) => `<div class="waiting-player"><span class="avatar">${index === 0 ? '♠' : '♣'}</span><div><strong>${escapeHtml(player.name)}</strong><small>${player.is_me ? 'Siz' : player.is_host ? 'Xona egasi' : 'O‘yinchi'}</small></div><span class="player-ready">●</span></div>`);
       for (let index = state.players.length; index < state.capacity; index += 1) {
@@ -184,6 +189,7 @@
         selectedBuraCards = selectedBuraCards.slice(0, maxSelection);
       }
       $('#bura-declare').classList.toggle('hidden', !state.can_declare);
+      $('#bura-molodka').classList.toggle('hidden', !state.can_declare_molodka);
       $('#bura-selected-count').textContent = requiredCount
         ? `${selectedBuraCards.length} / ${requiredCount} ta tanlandi`
         : `${selectedBuraCards.length} ta tanlandi`;
@@ -193,6 +199,28 @@
         || selectedBuraCards.length > maxSelection
         || (requiredCount !== null && selectedBuraCards.length !== requiredCount)
       );
+    }
+    if (isLiarDeck) {
+      $('#liar-scores').innerHTML = state.players.map((p) => `<div class="liar-score ${p.eliminated ? 'eliminated' : ''}"><strong>${escapeHtml(p.name)}</strong><span>${p.eliminated ? 'Chiqdi' : `${p.card_count} karta · ${p.shots}/5 ovoz`}</span></div>`).join('');
+      $('#liar-table-card').textContent = state.table_card;
+      $('#liar-message').textContent = state.message;
+      $('#liar-hand').innerHTML = state.hand.map((card) => `<button class="liar-card ${selectedLiarCards.includes(card.id) ? 'selected' : ''}" data-liar-card="${card.id}" type="button">${escapeHtml(card.rank)}</button>`).join('');
+      document.querySelectorAll('[data-liar-card]').forEach((button) => button.addEventListener('click', () => {
+        if (state.turn_index !== state.me_index) return;
+        if (selectedLiarCards.includes(button.dataset.liarCard)) selectedLiarCards = selectedLiarCards.filter((id) => id !== button.dataset.liarCard);
+        else if (selectedLiarCards.length < 3) selectedLiarCards.push(button.dataset.liarCard);
+        render(state);
+      }));
+      $('#liar-call').disabled = state.turn_index !== state.me_index || state.last_play === null;
+    }
+    if (isLiarDice) {
+      $('#liar-scores').innerHTML = state.players.map((p) => `<div class="liar-score ${p.eliminated ? 'eliminated' : ''}"><strong>${escapeHtml(p.name)}</strong><span>${p.eliminated ? 'Chiqdi' : `${p.lives} zahar`}</span></div>`).join('');
+      $('#liar-message').textContent = `${state.message}${state.current_bid ? ` · Stavka: ${state.current_bid[0]} ta ${state.current_bid[1]}` : ''}`;
+      $('#liar-dice').innerHTML = state.dice.map((die) => `<span class="liar-die">${die}</span>`).join('');
+      const myTurn = state.turn_index === state.me_index;
+      $('#dice-bid').disabled = !myTurn;
+      $('#dice-liar').disabled = !myTurn || state.current_bid === null;
+      $('#dice-spot').disabled = !myTurn || state.current_bid === null;
     }
     $('#game-message').textContent = state.message;
     $('#deck-status').textContent = state.deck_count ? `${state.deck_count} ta kartа kolodada` : 'Koloda tugadi';
@@ -272,6 +300,15 @@
       $('#game-result').innerHTML = `<span>✦</span><strong>${winner ? `${escapeHtml(winner.name)} g‘olib!` : 'O‘yin tugadi'}</strong><small>${escapeHtml(state.message)}</small><button id="back-home" class="secondary-button">Yangi o‘yin</button>`;
       $('#back-home').addEventListener('click', leaveRoom);
     }
+    if (isLiarDeck || isLiarDice) {
+      $('#game-result').classList.toggle('hidden', !state.finished);
+      if (state.finished) {
+        const winner = state.players.find((p) => p.index === state.winner_index);
+        $('#game-result').innerHTML = `<strong>${winner ? `${escapeHtml(winner.name)} g‘olib!` : 'O‘yin tugadi'}</strong><button id="back-home" class="secondary-button" type="button">Yangi o‘yin</button>`;
+        $('#back-home').addEventListener('click', leaveRoom);
+      }
+      return;
+    }
     $('#play-card').textContent = defendReady ? 'Himoya qilish' : 'Tashlash';
     $('#play-card').dataset.action = defendReady ? 'defend' : 'attack';
   }
@@ -296,8 +333,10 @@
     if (newestId && newestId !== lastId) {
       box.scrollTop = box.scrollHeight;
       if (panel.classList.contains('hidden')) {
-        unread.textContent = String(Number(unread.textContent) + 1);
-        unread.classList.remove('hidden');
+        if (unread) {
+          unread.textContent = String(Number(unread.textContent || '0') + 1);
+          unread.classList.remove('hidden');
+        }
       }
     }
   }
@@ -305,13 +344,14 @@
   $('#chat-toggle').addEventListener('click', () => {
     $('#chat-panel').classList.toggle('hidden');
     if (!$('#chat-panel').classList.contains('hidden')) {
-      $('#chat-unread').textContent = '0';
-      $('#chat-unread').classList.add('hidden');
+      const unread = $('#chat-unread');
+      if (unread) { unread.textContent = '0'; unread.classList.add('hidden'); }
       $('#chat-input').focus();
       $('#chat-messages').scrollTop = $('#chat-messages').scrollHeight;
     }
   });
-  $('#chat-close').addEventListener('click', () => $('#chat-panel').classList.add('hidden'));
+  const chatClose = $('#chat-close');
+  if (chatClose) chatClose.addEventListener('click', () => $('#chat-panel').classList.add('hidden'));
   $('#chat-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = $('#chat-input');
@@ -360,26 +400,18 @@
   function updateRoomOptions() {
     const buraSelected = selectedGame === 'bura';
     document.querySelectorAll('.count-option').forEach((button) => {
-      button.disabled = buraSelected && button.dataset.count !== '2';
+      button.disabled = false;
     });
-    if (buraSelected) {
-      capacity = 2;
-      document.querySelectorAll('.count-option').forEach((button) => {
-        button.classList.toggle('active', button.dataset.count === '2');
-      });
-    }
     const friendBotCount = $('#friend-bot-count');
     Array.from(friendBotCount.options).forEach((option) => {
-      option.disabled = (buraSelected && Number(option.value) > 1)
-        || Number(option.value) >= capacity;
+      option.disabled = Number(option.value) >= capacity;
     });
-    if (Number(friendBotCount.value) >= capacity || (buraSelected && Number(friendBotCount.value) > 1)) {
-      friendBotCount.value = buraSelected ? '0' : String(capacity - 1);
+    if (Number(friendBotCount.value) >= capacity) {
+      friendBotCount.value = String(capacity - 1);
     }
     Array.from($('#solo-bot-count').options).forEach((option) => {
-      option.disabled = buraSelected && option.value !== '1';
+      option.disabled = false;
     });
-    if (buraSelected) $('#solo-bot-count').value = '1';
   }
 
   $('#create-room').addEventListener('click', async () => {
@@ -391,6 +423,7 @@
         game_type: selectedGame,
         capacity,
         bot_count: Number($('#friend-bot-count').value),
+        dice_mode: $('#dice-mode').value,
         difficulty: $('#difficulty').value,
       });
       await enterRoom(result);
@@ -448,10 +481,28 @@
     performAction('play', { card_ids: selectedBuraCards });
   });
   $('#bura-declare').addEventListener('click', () => performAction('declare'));
+  $('#bura-molodka').addEventListener('click', () => {
+    if (selectedBuraCards.length !== 3) {
+      showToast('Molodka uchun 3 ta bir xil mast kartani tanlang.');
+      return;
+    }
+    performAction('declare_molodka', { card_ids: selectedBuraCards });
+  });
   $('#copy-code').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('#room-code').textContent); showToast('Xona kodi nusxalandi.'); }
     catch { showToast(`Xona kodi: ${$('#room-code').textContent}`); }
   });
+  $('#liar-play').addEventListener('click', () => {
+    if (!selectedLiarCards.length) return showToast('1 dan 3 tagacha karta tanlang.');
+    performAction('liar_play_cards', { card_ids: selectedLiarCards });
+  });
+  $('#liar-call').addEventListener('click', () => performAction('liar_call'));
+  $('#dice-bid').addEventListener('click', () => performAction('dice_bid', {
+    quantity: Number($('#dice-quantity').value),
+    face_value: Number($('#dice-face').value),
+  }));
+  $('#dice-liar').addEventListener('click', () => performAction('dice_liar'));
+  $('#dice-spot').addEventListener('click', () => performAction('dice_spot'));
   function leaveRoom() {
     clearInterval(polling);
     sessionStorage.removeItem('durak-code');
@@ -459,6 +510,7 @@
     current = null;
     selectedCard = null;
     selectedBuraCards = [];
+    selectedLiarCards = [];
     room.classList.add('hidden');
     lobby.classList.remove('hidden');
   }

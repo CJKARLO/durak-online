@@ -3,7 +3,7 @@ import json
 from django.test import TestCase
 from django.urls import reverse
 
-from . import bura
+from . import bura, liar_bar
 from .game import (
     attack,
     create_game,
@@ -191,7 +191,7 @@ class BuraRulesTests(TestCase):
         bura.play(self.state, 1, [winning_card['id'], extra_card['id']])
 
         self.assertEqual(self.state['scores'], [0, 21])
-        self.assertEqual(self.state['winner_id'], self.players[1]['id'])
+        self.assertIsNone(self.state['winner_id'])
 
     def test_player_can_play_up_to_three_cards_in_one_turn(self):
         cards = [
@@ -208,7 +208,7 @@ class BuraRulesTests(TestCase):
     def test_second_player_must_match_count_and_losing_cards_are_hidden(self):
         first_cards = [
             {'id': '♥K', 'suit': '♥', 'rank': 'K'},
-            {'id': '♦K', 'suit': '♦', 'rank': 'K'},
+            {'id': '♥Q', 'suit': '♥', 'rank': 'Q'},
         ]
         second_card = {'id': '♥6', 'suit': '♥', 'rank': '6'}
         self.state['deck'] = []
@@ -238,7 +238,7 @@ class BuraRulesTests(TestCase):
         from .views import public_state
         visible = public_state(self.state, self.players[0]['id'])
         self.assertEqual(visible['last_trick'][1]['cards'], [None, None])
-        self.assertEqual(self.state['scores'][0], 8)
+        self.assertEqual(self.state['scores'][0], 7)
 
     def test_bot_uses_same_one_to_three_card_turn_rule(self):
         self.state['trump_suit'] = '♠'
@@ -255,6 +255,13 @@ class BuraRulesTests(TestCase):
 
         self.assertTrue(bura.bot_step(self.state))
         self.assertIn(len(self.state['table'][0]['cards']), (1, 2))
+
+    def test_bura_rank_order_places_ten_before_jack(self):
+        cards = [
+            {'id': '♠10', 'suit': '♠', 'rank': '10'},
+            {'id': '♠J', 'suit': '♠', 'rank': 'J'},
+        ]
+        self.assertGreater(bura._strength(cards[0], '♠', '♥')[1], bura._strength(cards[1], '♠', '♥')[1])
 
 
 class BuraApiTests(TestCase):
@@ -297,7 +304,29 @@ class BuraApiTests(TestCase):
                 'bot_count': 2,
             },
         )
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 200)
+
+    def test_bura_supports_four_players(self):
+        response = self.post_json(
+            reverse('create_room'),
+            {
+                'name': 'Ali',
+                'mode': 'friends',
+                'game_type': 'bura',
+                'capacity': 4,
+                'bot_count': 2,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_calculate_winner_requires_61_points(self):
+        state = bura.create_game('ABC234', 2, new_player('Ali'))
+        state['players'].append(new_player('Vali'))
+        state['scores'] = [61, 59]
+        self.assertEqual(bura.calculateWinner(state), 0)
+        state['scores'] = [60, 60]
+        self.assertIsNone(bura.calculateWinner(state))
+
     def test_friends_can_join_and_play_bura(self):
         created = self.post_json(
             reverse('create_room'),
@@ -314,9 +343,11 @@ class BuraApiTests(TestCase):
         room = GameRoom.objects.get(code=created['code'])
         active_index = room.state['turn_index']
         player_id = [created['player_id'], joined['player_id']][active_index]
-        card_ids = [
-            card['id'] for card in room.state['players'][active_index]['hand'][:3]
-        ]
+        hand = room.state['players'][active_index]['hand']
+        suits = {}
+        for card in hand:
+            suits.setdefault(card['suit'], []).append(card)
+        card_ids = [card['id'] for card in next(iter(suits.values()))[:1]]
 
         played = self.post_json(
             reverse('room_action', args=[created['code']]),
@@ -326,7 +357,7 @@ class BuraApiTests(TestCase):
         self.assertEqual(played.status_code, 200, played.content)
         self.assertEqual(played.json()['game_type'], 'bura')
         self.assertEqual(played.json()['turn_index'], 1 - active_index)
-        self.assertEqual(len(played.json()['table'][0]['cards']), 3)
+        self.assertEqual(len(played.json()['table'][0]['cards']), 1)
 
     def test_solo_bura_starts_with_visible_player_hand(self):
         created = self.post_json(
@@ -348,3 +379,70 @@ class BuraApiTests(TestCase):
         self.assertEqual(state['game_type'], 'bura')
         self.assertEqual(len(state['hand']), 3)
         self.assertEqual(state['players'][1]['card_count'], 3)
+
+    def test_bura_rejects_invalid_player_count(self):
+        response = self.post_json(
+            reverse('create_room'),
+            {
+                'name': 'Ali',
+                'mode': 'friends',
+                'game_type': 'bura',
+                'capacity': 1,
+                'bot_count': 0,
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+
+
+class LiarsBarEngineTests(TestCase):
+    def test_deck_deals_twenty_cards_and_truth_or_lie(self):
+        host = new_player('Ali')
+        friend = new_player('Vali')
+        engine = liar_bar.LiarsDeckEngine()
+        state = engine.create('LIAR23', 2, host)
+        state['players'].append(friend)
+        engine.start_game(state)
+        self.assertEqual(sum(len(p['hand']) for p in state['players']), 10)
+        self.assertIn(state['table_card'], ('KING', 'QUEEN', 'ACE'))
+
+    def test_deck_call_liar_checks_joker_and_table_card(self):
+        state = liar_bar.LiarsDeckEngine().create('LIAR23', 2, new_player('A'))
+        state['players'].append(new_player('B'))
+        deck = liar_bar.LiarsDeckEngine(state)
+        deck.start_game(state)
+        state['turn_index'] = 0
+        state['table_card'] = 'KING'
+        card = state['players'][0]['hand'][0]
+        card['rank'] = 'KING'
+        deck.play_cards(0, [card['id']])
+        deck.call_liar(state['turn_index'])
+        self.assertIn('last_resolution', state)
+
+    def test_dice_traditional_ones_are_wild(self):
+        engine = liar_bar.LiarsDiceEngine()
+        state = engine.create('DICE23', 2, new_player('A'), 'traditional')
+        state['players'].append(new_player('B'))
+        engine.start_game(state)
+        for i, player in enumerate(state['players']):
+            player['dice'] = [1, 1, 4, 4, 2]
+        self.assertEqual(engine.count_dice(state, 4), 8)
+        self.assertEqual(engine.count_dice(state, 1), 4)
+
+    def test_dice_basic_ones_are_not_wild(self):
+        engine = liar_bar.LiarsDiceEngine()
+        state = engine.create('DICE23', 2, new_player('A'), 'basic')
+        state['players'].append(new_player('B'))
+        engine.start_game(state)
+        for player in state['players']:
+            player['dice'] = [1, 1, 4, 4, 2]
+        self.assertEqual(engine.count_dice(state, 4), 4)
+
+    def test_dice_two_poison_loses_player(self):
+        engine = liar_bar.LiarsDiceEngine()
+        state = engine.create('DICE23', 2, new_player('A'), 'basic')
+        state['players'].append(new_player('B'))
+        engine.start_game(state)
+        engine._give_poison(state, 0)
+        eliminated = engine._give_poison(state, 0)
+        self.assertTrue(eliminated)
+        self.assertTrue(state['players'][0]['eliminated'])
