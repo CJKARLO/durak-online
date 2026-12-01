@@ -4,6 +4,8 @@ import secrets
 import string
 import uuid
 
+import logging
+
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.http import JsonResponse
@@ -19,6 +21,8 @@ from .game import (
     new_player,
 )
 from .models import GameRoom
+
+logger = logging.getLogger(__name__)
 
 
 def home(request):
@@ -203,6 +207,9 @@ def create_room(request):
         return JsonResponse({'code': room.code, 'player_id': host['id']})
     except ValueError as exc:
         return json_error(str(exc))
+    except Exception as exc:
+        logger.exception('create_room failed')
+        return json_error(f'Server xatosi: {exc}', 500)
 
 
 @require_POST
@@ -231,6 +238,9 @@ def join_room(request):
         return json_error('Bunday xona topilmadi.', 404)
     except ValueError as exc:
         return json_error(str(exc))
+    except Exception as exc:
+        logger.exception('join_room failed')
+        return json_error(f'Server xatosi: {exc}', 500)
 
 
 @require_GET
@@ -243,6 +253,9 @@ def room_state(request, code):
         return json_error('Bunday xona topilmadi.', 404)
     except ValueError as exc:
         return json_error(str(exc), 403)
+    except Exception as exc:
+        logger.exception('room_state failed')
+        return json_error(f'Server xatosi: {exc}', 500)
 
 
 @require_POST
@@ -353,6 +366,9 @@ def room_action(request, code):
         return json_error('Bunday xona topilmadi.', 404)
     except (ValueError, TypeError) as exc:
         return json_error(str(exc) or 'So‘rov ma’lumotlari noto‘g‘ri.')
+    except Exception as exc:
+        logger.exception('room_action failed')
+        return json_error(f'Server xatosi: {exc}', 500)
 
 
 @require_POST
@@ -385,3 +401,6 @@ def start_room(request, code):
         return json_error('Bunday xona topilmadi.', 404)
     except (ValueError, TypeError) as exc:
         return json_error(str(exc) or 'So‘rov ma’lumotlari noto‘g‘ri.')
+    except Exception as exc:
+        logger.exception('start_room failed')
+        return json_error(f'Server xatosi: {exc}', 500)

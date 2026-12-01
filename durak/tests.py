@@ -446,3 +446,37 @@ class LiarsBarEngineTests(TestCase):
         eliminated = engine._give_poison(state, 0)
         self.assertTrue(eliminated)
         self.assertTrue(state['players'][0]['eliminated'])
+
+
+class LiarsBarApiTests(TestCase):
+    def post_json(self, url, data):
+        return self.client.post(url, json.dumps(data), content_type='application/json')
+
+    def test_liars_deck_api_room_can_be_created(self):
+        response = self.post_json(
+            reverse('create_room'),
+            {
+                'name': 'Ali',
+                'mode': 'solo',
+                'game_type': 'liars_deck',
+                'bot_count': 1,
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        state = response.json()
+        self.assertIn('code', state)
+
+    def test_liars_dice_api_room_can_be_created(self):
+        response = self.post_json(
+            reverse('create_room'),
+            {
+                'name': 'Ali',
+                'mode': 'solo',
+                'game_type': 'liars_dice',
+                'bot_count': 1,
+                'dice_mode': 'traditional',
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        state = response.json()
+        self.assertIn('code', state)
