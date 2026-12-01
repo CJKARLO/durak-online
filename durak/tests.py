@@ -480,3 +480,16 @@ class LiarsBarApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         state = response.json()
         self.assertIn('code', state)
+
+    def test_liars_deck_bot_action_does_not_raise_changed_error(self):
+        response = self.post_json(
+            reverse('create_room'),
+            {'name': 'Ali', 'mode': 'solo', 'game_type': 'liars_deck', 'bot_count': 1},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        created = response.json()
+        response = self.post_json(
+            reverse('room_action', args=[created['code']]),
+            {'action': 'bot', 'player_id': created['player_id']},
+        )
+        self.assertIn(response.status_code, (200, 400))

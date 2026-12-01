@@ -270,6 +270,7 @@ def room_action(request, code):
             if index is None:
                 return json_error('Siz ushbu xonada o‘yinchi emassiz.', 403)
             action = data.get('action')
+            changed = False
             if action == 'start':
                 if player_id != state['host_id']:
                     return json_error('O‘yinni faqat xona egasi boshlaydi.', 403)
