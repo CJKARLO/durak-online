@@ -28,7 +28,17 @@
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const data = await response.json();
+    const contentType = response.headers.get('content-type') || '';
+    const text = await response.text();
+    if (!contentType.includes('application/json')) {
+      throw new Error(`Server JSON o‘rniga javob berdi (HTTP ${response.status}). Sahifani yangilang va qayta urinib ko‘ring.`);
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_error) {
+      throw new Error('Server javobi noto‘g‘ri formatda. Sahifani yangilang.');
+    }
     if (!response.ok) throw new Error(data.error || 'So‘rov bajarilmadi.');
     return data;
   }

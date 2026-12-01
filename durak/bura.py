@@ -385,7 +385,7 @@ def bot_step(state):
             else:
                 cards = sorted(player['hand'], key=_card_cost)[:1]
         else:
-            cards = sorted(player['hand'], key=_card_cost)[:random.randint(1, max_count)]
+            cards = sorted(player['hand'], key=_card_cost)[:1]
         play(state, player_index, [card['id'] for card in cards])
         return True
 
